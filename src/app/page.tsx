@@ -4,76 +4,73 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import toast, { Toaster } from 'react-hot-toast';
-import { tml2025Artists } from '../data';
-import { isBrowser, isIOS, isMobile } from 'react-device-detect';
+import { isIOS } from 'react-device-detect';
+import {
+  getRandomArtist,
+  notifyClipboard,
+  artistLink,
+  Platforms,
+  randomNumber,
+  sortedArtists,
+} from './utility';
 
-enum Platforms {
-  Spotify = 'Spotify',
-  Soundcloud = 'Soundcloud',
-  'Apple Music' = 'Apple Music',
-  YouTube = 'YouTube',
-}
-
-function artistLink(platform: Platforms, artist: string) {
-  const encodedArtist = encodeURIComponent(artist);
-
-  switch (platform) {
-    case Platforms.Spotify:
-      return `https://open.spotify.com/search/${encodedArtist}`;
-
-    case Platforms.Soundcloud:
-      switch (isMobile && isIOS) {
-        case true:
-          return `soundcloud://`;
-
-        case false:
-          return `https://soundcloud.com/search?q=${encodedArtist}`;
-      }
-
-    case Platforms['Apple Music']:
-      return `https://music.apple.com/search?term=${encodedArtist}`;
-
-    case Platforms.YouTube:
-      return `https://www.youtube.com/results?search_query=${encodedArtist}`;
-
-    default:
-      return `https://open.spotify.com/search/${encodedArtist}`;
-  }
-}
-
-function randomNumber(max: number) {
-  return Math.floor(Math.random() * max);
-}
-
-const getRandomArtist = () => {
-  const randNum = randomNumber(tml2025Artists.length);
-
-  return tml2025Artists[randNum];
-};
-
-const notifyClipboard = (artist: string, platform: string) => {
-  return toast.success(`${artist} Copied. Opening ${platform}`, {
-    position: 'bottom-center',
-    duration: 20000,
-    style: {
-      border: '1px solid #1e293b',
-      padding: '16px',
-      color: '#1e293b',
-      background: '#e2e8f0',
-      fontSize: '16px',
-      width: '400px',
-      maxWidth: '80vw',
-    },
-  });
+type ArtistType = {
+  id: number;
+  name: string;
+  week: number;
+  day: number;
+  key: string;
+  favourite: boolean;
 };
 
 export default function Home() {
-  const artists = tml2025Artists;
+  const [initialData, setInitialData] = useState<ArtistType[]>(() => {
+    if (typeof window !== 'undefined') {
+      const localStorageArtists = localStorage.getItem('artists');
 
-  const [isFullListVisible, setIsFullListVisible] = useState(false);
-  const [randomArtist, setRandomArtist] = useState(getRandomArtist());
+      if (localStorageArtists) {
+        const parsed = JSON.parse(localStorageArtists);
 
-  const [isSoundCloud, setIsSoundCloud] = useState(false);
+        parsed.map((item: any) => {
+          item.localStorage = true;
+        });
+
+        return parsed;
+      } else {
+        localStorage.setItem('artists', JSON.stringify(sortedArtists));
+
+        const newData = localStorage.getItem('artists');
+
+        if (newData) {
+          const parsed = JSON.parse(newData);
+
+          parsed.map((item: any) => {
+            item.localStorage = false;
+          });
+
+          return parsed;
+        }
+      }
+    }
+  });
+
+  const [artists, setArtists] = useState<ArtistType[]>(initialData);
+
+  function favouriteArtist(artistId: number) {
+    setArtists(
+      artists.map(artist => {
+        if (artist.id === artistId) {
+          return {
+            ...artist,
+            favourite: true,
+          };
+        } else {
+          return artist;
+        }
+      }),
+    );
+    console.log(artists);
+  }
 
   const [platform, setPlatform] = useState<Platforms>(() => {
     if (typeof window !== 'undefined') {
@@ -87,11 +84,24 @@ export default function Home() {
     localStorage.setItem('platform', platform);
   }, [platform]);
 
+  const [isSoundCloud, setIsSoundCloud] = useState(false);
+
   useEffect(() => {
     if (platform === Platforms.Soundcloud) {
       setIsSoundCloud(true);
     }
   }, [platform]);
+
+  const [randomArtist, setRandomArtist] = useState<ArtistType>(
+    getRandomArtist(artists),
+  );
+  const [highlightedArtist, setHighlightedArtist] = useState(
+    randomNumber(initialData.length),
+  );
+
+  console.log(highlightedArtist);
+
+  const [isFullListVisible, setIsFullListVisible] = useState(false);
 
   const randomArtists = [];
   const randomArtistsMax = 50;
@@ -106,14 +116,16 @@ export default function Home() {
 
   return (
     <main className="min-h-screen text-white lg:items-center justify-center grid grid-cols-1 grid-rows-1 relative items-start">
-      <div className="col-span-full row-span-full p-4 lg:pt-2 pt-8">
-        <div className="lg:p-12 p-4 py-8 rounded-2xl bg-black/70 backdrop-blur-3xl flex flex-col gap-8 items-center max-w-[1440px] w-full mx-auto">
+      <div className="col-span-full row-span-full p-4 lg:pt-2 pt-8 h-full">
+        <div className="lg:p-12 p-4 py-8 rounded-2xl bg-black/70 backdrop-blur-3xl flex flex-col gap-8 items-center max-w-360 w-full mx-auto h-full justify-between">
           <div className="flex flex-col lg:flex-row items-center justify-between lg:gap-2 gap-8 w-full text-slate-200">
             <div className="flex-1">
               <button
                 className="flex flex-row items-center gap-4 text-sm cursor-pointer  rounded-full py-1 px-6 bg-indigo-600 text-white font-semibold fit-content"
                 onClick={() => {
-                  setRandomArtist(getRandomArtist());
+                  // setRandomArtist(getRandomArtist(artists));
+                  // handleRandomiseHighlightedArtist();
+                  setHighlightedArtist(initialData.length);
                 }}
               >
                 New Artist
@@ -137,7 +149,7 @@ export default function Home() {
               </button>
             </div>
 
-            <h1 className="flex-1 text-xl font-bold text-center text-white">
+            <h1 className="flex-1 text-sm font-bold text-center text-white">
               <span className="text-yellow-500">
                 Explore the {artists.length} Artists of Tomorrowland 2025
               </span>
@@ -184,31 +196,30 @@ export default function Home() {
 
           {isSoundCloud && <Toaster />}
 
-          <div className="flex flex-row w-[61%] mx-auto items-center gap-16 justify-center">
-            <div className="text-6xl font-bold py-2 lg:py-8 text-center flex flex-row items-center gap-2 text-rose-600">
+          <div className="flex flex-col w-[61%] mx-auto items-center gap-2 justify-center lg:py-8 h-full">
+            <div className="text-6xl font-bold py-2 text-center flex flex-row items-center gap-2 text-rose-600">
               {platform === Platforms.Soundcloud && isIOS ? (
                 <button
-                  className="min-h-[120px] flex flex-row items-center gap-4 cursor-pointer"
+                  className="min-h-20 flex flex-row items-center gap-4 cursor-pointer"
                   type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText(randomArtist);
+                    navigator.clipboard.writeText(randomArtist.name);
                     const clipboardToast = notifyClipboard(
-                      randomArtist,
-                      platform
+                      randomArtist.name,
+                      platform,
                     );
 
                     setTimeout(() => {
                       toast.dismiss(clipboardToast);
 
                       setTimeout(() => {
-                        const url = artistLink(platform, randomArtist);
+                        const url = artistLink(platform, randomArtist.name);
                         router.push(url);
                       }, 1000);
                     }, 1000);
                   }}
                 >
-                  {randomArtist}
-
+                  {randomArtist.name}
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="24"
@@ -228,12 +239,14 @@ export default function Home() {
                 </button>
               ) : (
                 <a
-                  className="cursor-pointer flex flex-row items-center min-h-[120px] gap-4"
-                  href={artistLink(platform, randomArtist)}
+                  className="cursor-pointer flex flex-row items-center min-h-20 gap-4"
+                  href={artistLink(platform, randomArtist.name)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {randomArtist}
+                  {/* {randomArtist.name} */}
+
+                  {artists[highlightedArtist].name}
 
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -253,6 +266,20 @@ export default function Home() {
                 </a>
               )}
             </div>
+            <div>Week: {randomArtist.week}</div>
+            <div>Day: {randomArtist.day}</div>
+            <div>
+              F:
+              {artists[highlightedArtist].favourite ? true : false}
+              {/* {randomArtist.favourite ? 'true' : 'false'} */}
+            </div>
+            <button
+              onClick={() => {
+                favouriteArtist(randomArtist.id);
+              }}
+            >
+              Fav
+            </button>
           </div>
 
           <div className="flex flex-col gap-4 justify-center">
@@ -306,10 +333,10 @@ export default function Home() {
                 className="flex flex-row items-center gap-2 text-xs flex-wrap justify-center blur-[2px] cursor-pointer"
               >
                 {artists.map((artist, i) => {
-                  if (i >= 40) {
+                  if (i >= 20) {
                     return;
                   }
-                  return <div key={i}>{artist}</div>;
+                  return <div key={artist.key}>{artist.name}</div>;
                 })}
               </button>
             )}
@@ -317,16 +344,16 @@ export default function Home() {
 
           {isFullListVisible && (
             <div className="flex flex-row text-sm flex-wrap items-center gap-4">
-              {artists.map((artist, i) => {
+              {artists.sort().map((artist, i) => {
                 return (
                   <a
-                    key={i}
-                    href={artistLink(platform, artist)}
+                    key={artist.key}
+                    href={artistLink(platform, artist.name)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline cursor-pointer"
                   >
-                    {artist}
+                    {artist.name}
                   </a>
                 );
               })}
