@@ -14,7 +14,7 @@ import {
   sortedArtists,
 } from './utility';
 
-type ArtistType = {
+export type ArtistType = {
   id: number;
   name: string;
   week: number;

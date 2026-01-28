@@ -1,6 +1,7 @@
 import toast, { Toaster } from 'react-hot-toast';
 import { isBrowser, isIOS, isMobile } from 'react-device-detect';
 import { artists2026 } from '../2026/artists';
+import { ArtistType } from './page';
 
 export enum Platforms {
   Spotify = 'Spotify',
@@ -40,7 +41,7 @@ export function randomNumber(max: number) {
   return Math.floor(Math.random() * max);
 }
 
-export function getRandomArtist(artists: any) {
+export function getRandomArtist(artists: ArtistType[]): ArtistType {
   const randNum = randomNumber(artists.length);
 
   return artists[randNum];
@@ -62,7 +63,7 @@ export function notifyClipboard(artist: string, platform: string) {
   });
 }
 
-function compare(a: any, b: any) {
+function compare(a: { name: string }, b: { name: string }) {
   if (a.name < b.name) {
     return -1;
   }
